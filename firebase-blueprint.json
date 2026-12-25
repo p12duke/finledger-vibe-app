@@ -33,7 +33,7 @@
         },
         "theme": {
           "type": "string",
-          "enum": ["light", "dark"]
+          "enum": ["light", "dark", "silver"]
         },
         "businessName": {
           "type": "string",

@@ -133,6 +133,8 @@ export const DEFAULT_ELECTRIC_CONFIG: ElectricConfig = {
   ],
 };
 
+export type ThemeMode = 'light' | 'dark' | 'silver';
+
 export interface UserProfile {
   uid: string;
   displayName: string;
@@ -140,7 +142,7 @@ export interface UserProfile {
   currency: CurrencyCode;
   convertFx: boolean;
   monthlyBudget: number;
-  theme: 'light' | 'dark';
+  theme: ThemeMode;
   businessName: string;
   businessUpiId: string;
   electricConfig: ElectricConfig;

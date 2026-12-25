@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, Moon, Sun } from 'lucide-react';
+import { Laptop, LogOut, Moon, Sun } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { CURRENCIES } from '../lib/currency';
 import { CURRENCY_CODES, type CurrencyCode } from '../types';
@@ -70,29 +70,41 @@ export const SettingsView: React.FC = () => {
 
           <div>
             <p className="text-xs font-medium text-slate-600 dark:text-slate-400">Appearance</p>
-            <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+            <div className="mt-1 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
               <button
                 type="button"
                 onClick={() => updateProfile({ theme: 'light' })}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg text-xs font-medium ${
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors ${
                   profile.theme === 'light'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                <Sun className="h-3.5 w-3.5" />
+                <Sun className="h-3.5 w-3.5 shrink-0" />
                 Light
               </button>
               <button
                 type="button"
+                onClick={() => updateProfile({ theme: 'silver' })}
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors ${
+                  profile.theme === 'silver'
+                    ? 'bg-gradient-to-b from-slate-50 to-slate-200 text-slate-900 shadow-sm ring-1 ring-white/80'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Laptop className="h-3.5 w-3.5 shrink-0" />
+                Silver
+              </button>
+              <button
+                type="button"
                 onClick={() => updateProfile({ theme: 'dark' })}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg text-xs font-medium ${
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors ${
                   profile.theme === 'dark'
                     ? 'bg-[#131926] text-slate-100 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                <Moon className="h-3.5 w-3.5" />
+                <Moon className="h-3.5 w-3.5 shrink-0" />
                 Dark
               </button>
             </div>

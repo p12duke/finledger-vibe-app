@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant silver (&:where(.silver, .silver *));
 
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -14,10 +15,96 @@
   color-scheme: dark;
 }
 
+.silver {
+  color-scheme: light;
+}
+
 html,
 body {
   font-family: var(--font-sans);
   overflow-x: hidden;
+}
+
+/* === macOS-Inspired Silver Aluminum Theme === */
+.silver body,
+.silver .finledger-shell {
+  background-color: #DFE3EA;
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% -8%, rgba(255, 255, 255, 0.72), transparent 60%),
+    linear-gradient(155deg, #ECEFF4 0%, #D9DEE7 48%, #E4E8EF 100%);
+  background-attachment: fixed;
+}
+
+/* Frosted macOS-like sidebar, header, and mobile bottom bar */
+.silver aside,
+.silver header,
+.silver nav[aria-label="Primary mobile navigation"] {
+  background: linear-gradient(180deg, rgba(246, 248, 251, 0.86) 0%, rgba(226, 230, 238, 0.82) 100%);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 24px -10px rgba(15, 23, 42, 0.14);
+}
+
+/* Silver-grey shaded cards with smooth macOS continuous curves & layered shadows */
+.silver main section.bg-white,
+.silver main div.bg-white.rounded-2xl,
+.silver main button.bg-white.rounded-2xl,
+.silver main form.bg-white.rounded-2xl,
+.silver .fixed .bg-white.rounded-2xl,
+.silver .fixed .bg-white.rounded-t-3xl {
+  background: linear-gradient(180deg, #F8F9FB 0%, #E7EBF1 100%);
+  border-color: rgba(255, 255, 255, 0.82);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.18),
+    0 14px 32px -12px rgba(15, 23, 42, 0.15),
+    0 3px 10px -2px rgba(15, 23, 42, 0.08);
+}
+
+/* Hero emerald card gets matching macOS curvature and deep elevation */
+.silver main .rounded-3xl.bg-gradient-to-br {
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 18px 36px -12px rgba(4, 120, 87, 0.38),
+    0 6px 14px -4px rgba(15, 23, 42, 0.16);
+}
+
+/* Soft silver recessed input & segmented wells */
+.silver input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.silver select,
+.silver textarea {
+  background-color: rgba(249, 250, 252, 0.9);
+  border-color: rgba(148, 163, 184, 0.38);
+  border-radius: 13px;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.silver .bg-slate-100.rounded-xl {
+  background: linear-gradient(180deg, rgba(203, 213, 225, 0.55) 0%, rgba(226, 232, 240, 0.65) 100%);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.09);
+  border-radius: 14px;
+}
+
+.silver .border-slate-100 {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.silver .divide-slate-100 > :not(:last-child) {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.silver main button.bg-white.rounded-2xl:hover {
+  background: linear-gradient(180deg, #FCFDFE 0%, #ECEFF4 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 18px 36px -12px rgba(15, 23, 42, 0.19),
+    0 4px 12px -2px rgba(15, 23, 42, 0.1);
 }
 
 .tabular-nums {

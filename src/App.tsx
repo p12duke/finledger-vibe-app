@@ -3,8 +3,11 @@ import {
   BarChart3,
   CalendarDays,
   Home,
+  Laptop,
+  Moon,
   ReceiptText,
   Settings,
+  Sun,
   Wallet,
   X,
   Zap,
@@ -19,6 +22,7 @@ import {
   CURRENCY_CODES,
   type AppTab,
   type CurrencyCode,
+  type ThemeMode,
   type TransactionRecord,
 } from './types';
 import { AnalyticsView } from './views/AnalyticsView';
@@ -136,8 +140,18 @@ const AppShell: React.FC = () => {
     setTxModalOpen(true);
   };
 
+  const cycleTheme = () => {
+    const order: ThemeMode[] = ['light', 'silver', 'dark'];
+    const idx = order.indexOf(profile.theme);
+    const next = order[(idx + 1) % order.length];
+    void updateProfile({ theme: next });
+  };
+
+  const ThemeIcon =
+    profile.theme === 'dark' ? Moon : profile.theme === 'silver' ? Laptop : Sun;
+
   return (
-    <div className="min-h-screen bg-[#F6F7F9] bg-[radial-gradient(ellipse_at_top,_rgba(4,120,87,0.06),_transparent_52%)] text-slate-900 dark:bg-[#0B0F17] dark:bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.07),_transparent_52%)] dark:text-slate-100">
+    <div className="finledger-shell min-h-screen bg-[#F6F7F9] bg-[radial-gradient(ellipse_at_top,_rgba(4,120,87,0.06),_transparent_52%)] text-slate-900 dark:bg-[#0B0F17] dark:bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.07),_transparent_52%)] dark:text-slate-100">
       {/* Desktop Left Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-[#131926]">
         <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-5 dark:border-slate-800">
@@ -214,6 +228,16 @@ const AppShell: React.FC = () => {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={cycleTheme}
+              title={`Theme: ${profile.theme} (click to switch)`}
+              aria-label={`Switch theme (current: ${profile.theme})`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium capitalize text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <ThemeIcon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{profile.theme}</span>
+            </button>
             <button
               type="button"
               onClick={() => navigate('settings')}
