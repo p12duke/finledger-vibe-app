@@ -1,0 +1,6 @@
+{
+  "name": "FinLedger",
+  "description": "Mobile-first financial tracker with multi-currency support, category and time-range analytics, live electric bill monitoring, subscription calendar, bill maker with UPI scanning, and downloadable monthly PDF statements.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

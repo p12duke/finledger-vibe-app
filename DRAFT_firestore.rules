@@ -1,0 +1,272 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Hardened Primitive Helpers ===
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidCurrency(c) {
+      return c in ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'SGD', 'AED'];
+    }
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+    function isValidMonthKey(m) {
+      return m is string && m.size() == 7 && m.matches('^\\d{4}-\\d{2}$');
+    }
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // === Validation Blueprints ===
+    function isValidElectricConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasOnly([
+          'providerName', 'consumerId', 'billingStartDay', 'previousReading',
+          'currentReading', 'fixedCharge', 'taxPercent', 'baseWatts', 'webhookUrl', 'slabs'
+        ])
+        && isOptString(cfg, 'providerName', 80)
+        && isOptString(cfg, 'consumerId', 60)
+        && isOptString(cfg, 'webhookUrl', 300)
+        && (!('billingStartDay' in cfg) || (cfg.billingStartDay is number && cfg.billingStartDay >= 1 && cfg.billingStartDay <= 28))
+        && (!('previousReading' in cfg) || (cfg.previousReading is number && cfg.previousReading >= 0 && cfg.previousReading <= 10000000))
+        && (!('currentReading' in cfg) || (cfg.currentReading is number && cfg.currentReading >= 0 && cfg.currentReading <= 10000000))
+        && (!('fixedCharge' in cfg) || (cfg.fixedCharge is number && cfg.fixedCharge >= 0 && cfg.fixedCharge <= 100000))
+        && (!('taxPercent' in cfg) || (cfg.taxPercent is number && cfg.taxPercent >= 0 && cfg.taxPercent <= 50))
+        && (!('baseWatts' in cfg) || (cfg.baseWatts is number && cfg.baseWatts >= 0 && cfg.baseWatts <= 100000))
+        && (!('slabs' in cfg) || (cfg.slabs is list && cfg.slabs.size() <= 8 && (cfg.slabs.size() == 0 || cfg.slabs[0] is map)));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'currency', 'convertFx', 'monthlyBudget', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'currency', 'convertFx', 'monthlyBudget', 'theme', 'businessName', 'businessUpiId', 'electricConfig', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidCurrency(data.currency)
+        && data.convertFx is bool
+        && data.monthlyBudget is number && data.monthlyBudget >= 0 && data.monthlyBudget <= 1000000000
+        && data.theme in ['light', 'dark']
+        && isOptString(data, 'businessName', 100)
+        && isOptString(data, 'businessUpiId', 120)
+        && (!('electricConfig' in data) || isValidElectricConfig(data.electricConfig))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll(['ownerId', 'type', 'amount', 'currency', 'category', 'title', 'paymentMethod', 'date', 'monthKey', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'amount', 'currency', 'category', 'title', 'merchant', 'paymentMethod', 'date', 'monthKey', 'notes', 'upiId', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.type in ['expense', 'income']
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && isValidCurrency(data.currency)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && isOptString(data, 'merchant', 80)
+        && data.paymentMethod in ['UPI', 'Card', 'Cash', 'Bank Transfer', 'Wallet', 'Other']
+        && isValidDateStr(data.date)
+        && isValidMonthKey(data.monthKey)
+        && isOptString(data, 'notes', 300)
+        && isOptString(data, 'upiId', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'amount', 'currency', 'category', 'cycle', 'dueDay', 'nextDueDate', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'amount', 'currency', 'category', 'cycle', 'dueDay', 'nextDueDate', 'lastPaidMonth', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['subscription', 'todo']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000000
+        && isValidCurrency(data.currency)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.cycle in ['once', 'weekly', 'monthly', 'quarterly', 'yearly']
+        && data.dueDay is number && data.dueDay >= 1 && data.dueDay <= 31
+        && isValidDateStr(data.nextDueDate)
+        && isOptString(data, 'lastPaidMonth', 10)
+        && data.status in ['active', 'paused', 'completed']
+        && isOptString(data, 'notes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBill(data, userId) {
+      return data.keys().hasAll(['ownerId', 'billNumber', 'customerName', 'issueDate', 'dueDate', 'items', 'subtotal', 'taxRate', 'discount', 'total', 'currency', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'billNumber', 'customerName', 'customerContact', 'issueDate', 'dueDate', 'items', 'subtotal', 'taxRate', 'discount', 'total', 'currency', 'upiId', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.billNumber is string && data.billNumber.size() >= 1 && data.billNumber.size() <= 40
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && isOptString(data, 'customerContact', 80)
+        && isValidDateStr(data.issueDate)
+        && isValidDateStr(data.dueDate)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 20 && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000000
+        && data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 50
+        && data.discount is number && data.discount >= 0 && data.discount <= 1000000000
+        && data.total is number && data.total >= 0 && data.total <= 1000000000
+        && isValidCurrency(data.currency)
+        && isOptString(data, 'upiId', 120)
+        && data.status in ['draft', 'unpaid', 'paid']
+        && isOptString(data, 'notes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidElectricReading(data, userId) {
+      return data.keys().hasAll(['ownerId', 'readingDate', 'readingKwh', 'unitsConsumed', 'estimatedCost', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'readingDate', 'readingKwh', 'unitsConsumed', 'estimatedCost', 'note', 'createdAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.readingDate)
+        && data.readingKwh is number && data.readingKwh >= 0 && data.readingKwh <= 10000000
+        && data.unitsConsumed is number && data.unitsConsumed >= 0 && data.unitsConsumed <= 1000000
+        && data.estimatedCost is number && data.estimatedCost >= 0 && data.estimatedCost <= 100000000
+        && isOptString(data, 'note', 200)
+        && data.createdAt is timestamp;
+    }
+
+    // === User Profile (Strictly Private PII) ===
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'currency', 'convertFx', 'monthlyBudget',
+          'theme', 'businessName', 'businessUpiId', 'electricConfig', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // === Transactions ===
+      match /transactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(transactionId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(transactionId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'amount', 'currency', 'category', 'title', 'merchant',
+            'paymentMethod', 'date', 'monthKey', 'notes', 'upiId', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(transactionId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // === Subscriptions & Financial Calendar Todos ===
+      match /subscriptions/{subId} {
+        allow get: if isValidId(userId) && isValidId(subId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(subId)
+          && isOwner(userId)
+          && isValidSubscription(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(subId)
+          && isOwner(userId)
+          && isValidSubscription(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'amount', 'currency', 'category', 'cycle', 'dueDay',
+              'nextDueDate', 'notes', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastPaidMonth', 'nextDueDate', 'status', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(subId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // === Bills & Invoices (Terminal State Lock on 'paid') ===
+      match /bills/{billId} {
+        allow get: if isValidId(userId) && isValidId(billId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(billId)
+          && isOwner(userId)
+          && isValidBill(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(billId)
+          && isOwner(userId)
+          && isValidBill(incoming(), userId)
+          && existing().status != 'paid'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'billNumber', 'customerName', 'customerContact', 'issueDate', 'dueDate',
+              'items', 'subtotal', 'taxRate', 'discount', 'total', 'currency',
+              'upiId', 'notes', 'status', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(billId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // === Electric Meter Readings (Append-Only History) ===
+      match /electricReadings/{readingId} {
+        allow get: if isValidId(userId) && isValidId(readingId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(readingId)
+          && isOwner(userId)
+          && isValidElectricReading(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(readingId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
