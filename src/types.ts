@@ -133,7 +133,7 @@ export const DEFAULT_ELECTRIC_CONFIG: ElectricConfig = {
   ],
 };
 
-export type ThemeMode = 'light' | 'dark' | 'silver';
+export type ThemeMode = 'light' | 'dark' | 'silver' | 'blacked';
 
 export interface UserProfile {
   uid: string;

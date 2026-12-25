@@ -170,19 +170,20 @@ export const AnalyticsView: React.FC<{ onOpenPdf: () => void }> = ({ onOpenPdf }
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-semibold tracking-[0.01em] text-slate-600 dark:text-slate-300 silver:text-[#0F1113] blacked:text-[#0F1113]">
             {formatShortDate(startDate)} – {formatShortDate(endDate)}
           </p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 silver:text-[#0B0D0F] blacked:text-[#0B0D0F]">
             Spending Analytics
           </h1>
         </div>
         <button
           type="button"
+          data-action-btn="pdf"
           onClick={onOpenPdf}
-          className="inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800"
+          className="inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-rose-200/90 bg-gradient-to-b from-rose-50 to-rose-100/90 px-4 text-sm font-medium text-rose-900 shadow-[0_6px_16px_-4px_rgba(244,63,94,0.28),0_2px_6px_-1px_rgba(15,23,42,0.14)] transition-all hover:-translate-y-0.5 hover:from-rose-100 hover:to-rose-200/80 hover:shadow-[0_10px_20px_-6px_rgba(244,63,94,0.36),0_3px_8px_-1px_rgba(15,23,42,0.16)] active:translate-y-0"
         >
-          <FileDown className="h-4 w-4" />
+          <FileDown className="h-4 w-4 text-rose-700" />
           Download Monthly PDF
         </button>
       </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Cell,
   Pie,
@@ -8,9 +8,12 @@ import {
 } from 'recharts';
 import {
   ArrowDownRight,
+  ArrowRight,
   ArrowUpRight,
   CalendarDays,
   Car,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   FileDown,
   GraduationCap,
@@ -20,6 +23,7 @@ import {
   Plane,
   Plus,
   QrCode,
+  ReceiptText,
   Repeat,
   Search,
   ShoppingBag,
@@ -88,6 +92,7 @@ export const DashboardView: React.FC<Props> = ({
     profile,
     transactions,
     subscriptions,
+    bills,
     dataLoading,
     deleteTransaction,
     seedSampleData,
@@ -98,6 +103,11 @@ export const DashboardView: React.FC<Props> = ({
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [seeding, setSeeding] = useState(false);
   const [activeSlice, setActiveSlice] = useState<string | null>(null);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  const HERO_SLIDE_COUNT = 4;
 
   const today = toDateStr();
   const currentMonth = toMonthKey();
@@ -168,6 +178,63 @@ export const DashboardView: React.FC<Props> = ({
     return subscriptions.filter((s) => s.status === 'active').slice(0, 3);
   }, [subscriptions]);
 
+  const heroSubStats = useMemo(() => {
+    const active = subscriptions.filter((s) => s.status === 'active');
+    const totalDue = active.reduce(
+      (sum, s) => sum + convertAmount(s.amount, s.currency, profile.currency, profile.convertFx),
+      0,
+    );
+    const todoCount = active.filter((s) => s.kind === 'todo').length;
+    const subCount = active.length - todoCount;
+    return { activeCount: active.length, subCount, todoCount, totalDue, nextItem: active[0] || null };
+  }, [subscriptions, profile.currency, profile.convertFx]);
+
+  const heroBillStats = useMemo(() => {
+    let unpaidAmount = 0;
+    let unpaidCount = 0;
+    let paidCount = 0;
+    let totalAmount = 0;
+    for (const b of bills) {
+      const amt = convertAmount(b.total, b.currency, profile.currency, profile.convertFx);
+      totalAmount += amt;
+      if (b.status === 'paid') paidCount += 1;
+      else if (b.status === 'unpaid') {
+        unpaidCount += 1;
+        unpaidAmount += amt;
+      }
+    }
+    return { totalCount: bills.length, unpaidCount, unpaidAmount, paidCount, totalAmount };
+  }, [bills, profile.currency, profile.convertFx]);
+
+  useEffect(() => {
+    if (heroPaused) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => {
+      setHeroIndex((prev) => (prev + 1) % HERO_SLIDE_COUNT);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [heroPaused]);
+
+  const goHero = (next: number) => {
+    setHeroIndex((next + HERO_SLIDE_COUNT) % HERO_SLIDE_COUNT);
+  };
+
+  const handleHeroTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+    setHeroPaused(true);
+  };
+
+  const handleHeroTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current !== null) {
+      const dx = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+      if (Math.abs(dx) > 40) {
+        goHero(dx < 0 ? heroIndex + 1 : heroIndex - 1);
+      }
+    }
+    touchStartX.current = null;
+    setHeroPaused(false);
+  };
+
   const filteredTransactions = useMemo(() => {
     const q = search.trim().toLowerCase();
     return transactions.filter((t) => {
@@ -213,10 +280,11 @@ export const DashboardView: React.FC<Props> = ({
       {/* Header Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {formatMonthLabel(currentMonth)} · {stats.txCount} entries this month
+          <p className="text-xs font-semibold tracking-[0.01em] text-slate-600 dark:text-slate-300 silver:text-[#0F1113] blacked:text-[#0F1113]">
+            {formatMonthLabel(currentMonth)} · {stats.txCount}{' '}
+            {stats.txCount === 1 ? 'entry' : 'entries'} this month
           </p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px] dark:text-slate-100">
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px] dark:text-slate-50 silver:text-[#0B0D0F] blacked:text-[#0B0D0F]">
             Financial Overview
           </h1>
         </div>
@@ -224,18 +292,20 @@ export const DashboardView: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            data-action-btn="upi"
             onClick={() => onNavigate('bills', 'scan')}
-            className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 dark:border-slate-700 dark:bg-[#131926] dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-xl border border-sky-200/90 bg-gradient-to-b from-sky-50 to-sky-100/90 px-3.5 text-sm font-medium text-sky-900 shadow-[0_6px_16px_-4px_rgba(14,165,233,0.3),0_2px_6px_-1px_rgba(15,23,42,0.14)] transition-all hover:-translate-y-0.5 hover:from-sky-100 hover:to-sky-200/80 hover:shadow-[0_10px_20px_-6px_rgba(14,165,233,0.38),0_3px_8px_-1px_rgba(15,23,42,0.16)] active:translate-y-0"
           >
-            <QrCode className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+            <QrCode className="h-4 w-4 text-sky-700" />
             Scan UPI
           </button>
           <button
             type="button"
+            data-action-btn="pdf"
             onClick={onOpenPdf}
-            className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131926] dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-xl border border-rose-200/90 bg-gradient-to-b from-rose-50 to-rose-100/90 px-3.5 text-sm font-medium text-rose-900 shadow-[0_6px_16px_-4px_rgba(244,63,94,0.28),0_2px_6px_-1px_rgba(15,23,42,0.14)] transition-all hover:-translate-y-0.5 hover:from-rose-100 hover:to-rose-200/80 hover:shadow-[0_10px_20px_-6px_rgba(244,63,94,0.36),0_3px_8px_-1px_rgba(15,23,42,0.16)] active:translate-y-0"
           >
-            <FileDown className="h-4 w-4" />
+            <FileDown className="h-4 w-4 text-rose-700" />
             PDF Report
           </button>
           <button
@@ -249,72 +319,443 @@ export const DashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Hero Balance Banner + Quick Stats */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-700 p-6 text-white shadow-sm sm:p-7">
-        {/* Subtle decorative geometry */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 400 200"
-          className="pointer-events-none absolute -right-10 -top-6 h-56 w-auto opacity-15"
+      {/* Interactive Hero Slider Section with Direct Page Hyperlinks (0.05s slide delay) */}
+      <section
+        aria-label="Overview hero slider"
+        aria-roledescription="carousel"
+        tabIndex={0}
+        onMouseEnter={() => setHeroPaused(true)}
+        onMouseLeave={() => setHeroPaused(false)}
+        onFocus={() => setHeroPaused(true)}
+        onBlur={() => setHeroPaused(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') goHero(heroIndex + 1);
+          if (e.key === 'ArrowLeft') goHero(heroIndex - 1);
+        }}
+        onTouchStart={handleHeroTouchStart}
+        onTouchEnd={handleHeroTouchEnd}
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-950 to-pink-950 text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      >
+        {/* Sliding Track */}
+        <div
+          className="hero-slider-track"
+          style={{ transform: `translateX(-${heroIndex * 100}%)` }}
         >
-          <circle cx="290" cy="80" r="110" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="290" cy="80" r="75" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="290" cy="80" r="40" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+          {/* Slide 1: Financial Overview & Analytics (Default Dark Green) */}
+          <div
+            aria-hidden={heroIndex !== 0}
+            className="relative w-full shrink-0 overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-700 p-6 pb-14 sm:p-7 sm:pb-14"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 200"
+              className="pointer-events-none absolute -right-10 -top-6 h-60 w-auto opacity-15"
+            >
+              <circle cx="290" cy="80" r="110" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="40" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <div
+              key={`slide-0-${heroIndex === 0 ? 'on' : 'off'}`}
+              className={`relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between ${
+                heroIndex === 0 ? 'hero-slide-active' : ''
+              }`}
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-emerald-100/90">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Wallet className="h-4 w-4" />
+                    Net Monthly Balance · {profile.currency}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('analytics')}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                  >
+                    Open Analytics
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
+                <p className="mt-2 font-mono text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+                  {stats.net >= 0 ? '+' : ''}
+                  {formatMoney(stats.net, profile.currency, { hideDecimalsIfWhole: true })}
+                </p>
+                <p className="mt-1.5 text-xs text-emerald-100/80">
+                  Today&apos;s spend:{' '}
+                  <span className="font-mono font-medium text-white tabular-nums">
+                    {formatMoney(stats.todayExpense, profile.currency, { hideDecimalsIfWhole: true })}
+                  </span>
+                  {' · '}
+                  {stats.monthIncome > 0
+                    ? `${stats.savingsRate}% savings rate`
+                    : 'Log income to track savings rate'}
+                </p>
+              </div>
 
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-100/90">
-              <Wallet className="h-4 w-4" />
-              <span>Net Monthly Balance · {profile.currency}</span>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('analytics')}
+                  className="group rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="flex items-center justify-between gap-1 text-[11px] font-medium text-emerald-100">
+                    <span className="flex items-center gap-1">
+                      <ArrowDownRight className="h-3.5 w-3.5 text-emerald-300" />
+                      Income
+                    </span>
+                    <ArrowRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                  </p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {formatMoney(stats.monthIncome, profile.currency, { hideDecimalsIfWhole: true })}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('analytics')}
+                  className="group rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="flex items-center justify-between gap-1 text-[11px] font-medium text-emerald-100">
+                    <span className="flex items-center gap-1">
+                      <ArrowUpRight className="h-3.5 w-3.5 text-rose-300" />
+                      Expense
+                    </span>
+                    <ArrowRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                  </p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {formatMoney(stats.monthExpense, profile.currency, { hideDecimalsIfWhole: true })}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('electric')}
+                  className="group col-span-2 rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18 sm:col-span-1"
+                >
+                  <p className="flex items-center justify-between gap-1 text-[11px] font-medium text-emerald-100">
+                    <span className="flex items-center gap-1">
+                      <Zap className="h-3.5 w-3.5 text-sky-300" />
+                      Electric Est.
+                    </span>
+                    <ArrowRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                  </p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {formatMoney(electric.totalBill, profile.currency, { hideDecimalsIfWhole: true })}
+                  </p>
+                </button>
+              </div>
             </div>
-            <p className="mt-2 font-mono text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-              {stats.net >= 0 ? '+' : ''}
-              {formatMoney(stats.net, profile.currency, { hideDecimalsIfWhole: true })}
-            </p>
-            <p className="mt-1.5 text-xs text-emerald-100/80">
-              Today&apos;s spend:{' '}
-              <span className="font-mono font-medium text-white tabular-nums">
-                {formatMoney(stats.todayExpense, profile.currency, { hideDecimalsIfWhole: true })}
-              </span>
-              {' · '}
-              {stats.monthIncome > 0
-                ? `${stats.savingsRate}% savings rate`
-                : 'Log income to track savings rate'}
-            </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-xs">
-              <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-100">
-                <ArrowDownRight className="h-3.5 w-3.5 text-emerald-300" />
-                Income
-              </p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
-                {formatMoney(stats.monthIncome, profile.currency, { hideDecimalsIfWhole: true })}
-              </p>
+          {/* Slide 2: Live Electric Monitor (Dark Blue) */}
+          <div
+            aria-hidden={heroIndex !== 1}
+            className="relative w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#08142b] via-blue-950 to-blue-800 p-6 pb-14 sm:p-7 sm:pb-14"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 200"
+              className="pointer-events-none absolute -right-10 -top-6 h-60 w-auto opacity-15"
+            >
+              <circle cx="290" cy="80" r="110" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="40" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <div
+              key={`slide-1-${heroIndex === 1 ? 'on' : 'off'}`}
+              className={`relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between ${
+                heroIndex === 1 ? 'hero-slide-active' : ''
+              }`}
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-sky-100/90">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Zap className="h-4 w-4 text-sky-300" />
+                    Live Electric Monitor
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('electric')}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                  >
+                    Open Electric
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
+                <p className="mt-2 font-mono text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+                  {formatMoney(electric.totalBill, profile.currency)}
+                </p>
+                <p className="mt-1.5 text-xs text-sky-100/80">
+                  {profile.electricConfig.providerName || 'Smart Meter'} ·{' '}
+                  {electric.cycleDays - electric.daysElapsed} days left in billing cycle
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('electric')}
+                  className="rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="text-[11px] font-medium text-sky-100">Units Used</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {electric.unitsUsed.toFixed(1)} kWh
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('electric')}
+                  className="rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="text-[11px] font-medium text-sky-100">Cycle Progress</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {cyclePct}%
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('electric')}
+                  className="col-span-2 rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18 sm:col-span-1"
+                >
+                  <p className="text-[11px] font-medium text-sky-100">Projected Bill</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {formatMoney(electric.projectedMonthlyBill, profile.currency, { hideDecimalsIfWhole: true })}
+                  </p>
+                </button>
+              </div>
             </div>
-            <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-xs">
-              <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-100">
-                <ArrowUpRight className="h-3.5 w-3.5 text-rose-300" />
-                Expense
-              </p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
-                {formatMoney(stats.monthExpense, profile.currency, { hideDecimalsIfWhole: true })}
-              </p>
+          </div>
+
+          {/* Slide 3: Subscriptions & Calendar (Dark Violet) */}
+          <div
+            aria-hidden={heroIndex !== 2}
+            className="relative w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#190a36] via-violet-950 to-purple-800 p-6 pb-14 sm:p-7 sm:pb-14"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 200"
+              className="pointer-events-none absolute -right-10 -top-6 h-60 w-auto opacity-15"
+            >
+              <circle cx="290" cy="80" r="110" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="40" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <div
+              key={`slide-2-${heroIndex === 2 ? 'on' : 'off'}`}
+              className={`relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between ${
+                heroIndex === 2 ? 'hero-slide-active' : ''
+              }`}
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-violet-100/90">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="h-4 w-4 text-violet-300" />
+                    Subscriptions &amp; Reminders
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('calendar')}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                  >
+                    Open Calendar
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
+                <p className="mt-2 font-mono text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+                  {formatMoney(heroSubStats.totalDue, profile.currency, { hideDecimalsIfWhole: true })}
+                </p>
+                <p className="mt-1.5 text-xs text-violet-100/80">
+                  {heroSubStats.nextItem
+                    ? `Next due: ${heroSubStats.nextItem.title} (${formatShortDate(heroSubStats.nextItem.nextDueDate)})`
+                    : 'No active renewals scheduled'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('calendar')}
+                  className="rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="text-[11px] font-medium text-violet-100">Active Subs</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {heroSubStats.subCount}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('calendar')}
+                  className="rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="text-[11px] font-medium text-violet-100">Open Todos</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {heroSubStats.todoCount}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('calendar')}
+                  className="col-span-2 rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18 sm:col-span-1"
+                >
+                  <p className="text-[11px] font-medium text-violet-100">Total Scheduled</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {heroSubStats.activeCount} items
+                  </p>
+                </button>
+              </div>
             </div>
-            <div className="col-span-2 rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-xs sm:col-span-1">
-              <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-100">
-                <Zap className="h-3.5 w-3.5 text-sky-300" />
-                Electric Est.
-              </p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
-                {formatMoney(electric.totalBill, profile.currency, { hideDecimalsIfWhole: true })}
-              </p>
+          </div>
+
+          {/* Slide 4: Bills & UPI Scanner (Dark Pink) */}
+          <div
+            aria-hidden={heroIndex !== 3}
+            className="relative w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#2d0a1f] via-pink-950 to-pink-800 p-6 pb-14 sm:p-7 sm:pb-14"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 200"
+              className="pointer-events-none absolute -right-10 -top-6 h-60 w-auto opacity-15"
+            >
+              <circle cx="290" cy="80" r="110" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="290" cy="80" r="40" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <div
+              key={`slide-3-${heroIndex === 3 ? 'on' : 'off'}`}
+              className={`relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between ${
+                heroIndex === 3 ? 'hero-slide-active' : ''
+              }`}
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-pink-100/90">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ReceiptText className="h-4 w-4 text-pink-300" />
+                    Bills &amp; UPI Invoices
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('bills', 'make')}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                  >
+                    Open Bills
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    data-action-btn="upi"
+                    onClick={() => onNavigate('bills', 'scan')}
+                    className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-100 px-2.5 py-0.5 text-[11px] font-medium text-sky-950 shadow-[0_4px_12px_-2px_rgba(0,0,0,0.3)] transition-all hover:bg-white hover:shadow-[0_6px_14px_-2px_rgba(0,0,0,0.36)]"
+                  >
+                    <QrCode className="h-3 w-3 text-sky-700" />
+                    Scan UPI
+                  </button>
+                </div>
+                <p className="mt-2 font-mono text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+                  {formatMoney(heroBillStats.unpaidAmount, profile.currency, { hideDecimalsIfWhole: true })}
+                </p>
+                <p className="mt-1.5 text-xs text-pink-100/80">
+                  Pending unpaid balance across {heroBillStats.totalCount} generated invoice
+                  {heroBillStats.totalCount === 1 ? '' : 's'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('bills', 'make')}
+                  className="rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="text-[11px] font-medium text-pink-100">Unpaid</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {heroBillStats.unpaidCount}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('bills', 'make')}
+                  className="rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18"
+                >
+                  <p className="text-[11px] font-medium text-pink-100">Paid</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {heroBillStats.paidCount}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('bills', 'make')}
+                  className="col-span-2 rounded-2xl bg-white/10 px-4 py-3 text-left backdrop-blur-xs transition-colors hover:bg-white/18 sm:col-span-1"
+                >
+                  <p className="text-[11px] font-medium text-pink-100">Total Billed</p>
+                  <p className="mt-1 font-mono text-base font-semibold tabular-nums sm:text-lg">
+                    {formatMoney(heroBillStats.totalAmount, profile.currency, { hideDecimalsIfWhole: true })}
+                  </p>
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+
+        {/* Bottom Slider Controls: Quick Page Links + Prev/Next + Dots */}
+        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-white/10 bg-black/15 px-5 py-2 backdrop-blur-xs sm:px-7">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {(
+              [
+                ['Overview', 0],
+                ['Electric', 1],
+                ['Calendar', 2],
+                ['Bills', 3],
+              ] as const
+            ).map(([label, idx]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => goHero(idx)}
+                className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  heroIndex === idx
+                    ? 'bg-white/25 text-white'
+                    : 'text-white/75 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="hidden items-center gap-1.5 sm:flex" role="tablist" aria-label="Choose hero slide">
+              {[0, 1, 2, 3].map((idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  role="tab"
+                  aria-selected={heroIndex === idx}
+                  aria-label={`Show slide ${idx + 1}`}
+                  onClick={() => goHero(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    heroIndex === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70'
+                  }`}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => goHero(heroIndex - 1)}
+                aria-label="Previous hero slide"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/25"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => goHero(heroIndex + 1)}
+                aria-label="Next hero slide"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/25"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Main Visual Section: Monthly Expense Pie Graph + Category Breakdown */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

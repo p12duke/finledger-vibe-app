@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   BarChart3,
   CalendarDays,
+  Contrast,
   Home,
   Laptop,
   Moon,
@@ -141,14 +142,20 @@ const AppShell: React.FC = () => {
   };
 
   const cycleTheme = () => {
-    const order: ThemeMode[] = ['light', 'silver', 'dark'];
+    const order: ThemeMode[] = ['light', 'silver', 'blacked', 'dark'];
     const idx = order.indexOf(profile.theme);
     const next = order[(idx + 1) % order.length];
     void updateProfile({ theme: next });
   };
 
   const ThemeIcon =
-    profile.theme === 'dark' ? Moon : profile.theme === 'silver' ? Laptop : Sun;
+    profile.theme === 'dark'
+      ? Moon
+      : profile.theme === 'blacked'
+        ? Contrast
+        : profile.theme === 'silver'
+          ? Laptop
+          : Sun;
 
   return (
     <div className="finledger-shell min-h-screen bg-[#F6F7F9] bg-[radial-gradient(ellipse_at_top,_rgba(4,120,87,0.06),_transparent_52%)] text-slate-900 dark:bg-[#0B0F17] dark:bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.07),_transparent_52%)] dark:text-slate-100">

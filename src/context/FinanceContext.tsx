@@ -127,11 +127,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Apply theme class cleanly on <html>
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('dark', 'silver');
+    root.classList.remove('dark', 'silver', 'blacked');
     if (profile.theme === 'dark') {
       root.classList.add('dark');
     } else if (profile.theme === 'silver') {
       root.classList.add('silver');
+    } else if (profile.theme === 'blacked') {
+      root.classList.add('blacked');
     }
   }, [profile.theme]);
 

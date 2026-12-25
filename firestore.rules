@@ -68,7 +68,7 @@ service cloud.firestore {
         && isValidCurrency(data.currency)
         && data.convertFx is bool
         && data.monthlyBudget is number && data.monthlyBudget >= 0 && data.monthlyBudget <= 1000000000
-        && data.theme in ['light', 'dark', 'silver']
+        && data.theme in ['light', 'dark', 'silver', 'blacked']
         && isOptString(data, 'businessName', 100)
         && isOptString(data, 'businessUpiId', 120)
         && (!('electricConfig' in data) || isValidElectricConfig(data.electricConfig))

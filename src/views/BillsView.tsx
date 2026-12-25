@@ -236,10 +236,10 @@ export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromU
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-semibold tracking-[0.01em] text-slate-600 dark:text-slate-300 silver:text-[#0F1113] blacked:text-[#0F1113]">
             Create invoices with UPI payment QR or scan receipts on the go
           </p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 silver:text-[#0B0D0F] blacked:text-[#0B0D0F]">
             Bills &amp; UPI Scanner
           </h1>
         </div>
@@ -259,14 +259,15 @@ export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromU
           </button>
           <button
             type="button"
+            data-action-btn="upi"
             onClick={() => setMode('scan')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium ${
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3.5 text-xs font-medium transition-all ${
               mode === 'scan'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131926] dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'border-sky-200 bg-gradient-to-b from-sky-50 to-sky-100 text-sky-900 shadow-[0_4px_12px_-3px_rgba(14,165,233,0.35),0_2px_4px_-1px_rgba(15,23,42,0.12)]'
+                : 'border-sky-200/70 bg-sky-50/90 text-sky-800 shadow-[0_2px_6px_-2px_rgba(14,165,233,0.25)] hover:bg-sky-100'
             }`}
           >
-            <QrCode className="h-3.5 w-3.5" />
+            <QrCode className="h-3.5 w-3.5 text-sky-700" />
             Scan UPI
           </button>
         </div>
@@ -694,10 +695,11 @@ export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromU
                 </button>
                 <button
                   type="button"
+                  data-action-btn="pdf"
                   onClick={handleDownloadCurrentPdf}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-rose-200/90 bg-gradient-to-b from-rose-50 to-rose-100/90 text-sm font-medium text-rose-900 shadow-[0_6px_16px_-4px_rgba(244,63,94,0.28),0_2px_6px_-1px_rgba(15,23,42,0.14)] transition-all hover:-translate-y-0.5 hover:from-rose-100 hover:to-rose-200/80 hover:shadow-[0_10px_20px_-6px_rgba(244,63,94,0.36),0_3px_8px_-1px_rgba(15,23,42,0.16)] active:translate-y-0"
                 >
-                  <FileDown className="h-4 w-4" />
+                  <FileDown className="h-4 w-4 text-rose-700" />
                   Download Bill PDF
                 </button>
               </div>
@@ -769,10 +771,11 @@ export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromU
                             qrDataUrl: qr,
                           });
                         }}
+                        data-action-btn="pdf"
                         aria-label={`Download PDF for ${b.billNumber}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200/90 bg-gradient-to-b from-rose-50 to-rose-100 text-rose-700 shadow-[0_4px_10px_-3px_rgba(244,63,94,0.3),0_2px_4px_-1px_rgba(15,23,42,0.1)] transition-all hover:from-rose-100 hover:to-rose-200/80"
                       >
-                        <FileDown className="h-4 w-4" />
+                        <FileDown className="h-4 w-4 text-rose-700" />
                       </button>
                       <button
                         type="button"

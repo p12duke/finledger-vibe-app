@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Laptop, LogOut, Moon, Sun } from 'lucide-react';
+import { Contrast, Laptop, LogOut, Moon, Sun } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { CURRENCIES } from '../lib/currency';
 import { CURRENCY_CODES, type CurrencyCode } from '../types';
@@ -39,10 +39,10 @@ export const SettingsView: React.FC = () => {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 silver:text-[#0B0D0F] blacked:text-[#0B0D0F]">
           Settings
         </h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300 silver:text-[#0F1113] blacked:text-[#0F1113]">
           Manage your display currency, monthly budget, appearance, and invoice defaults.
         </p>
       </div>
@@ -52,8 +52,8 @@ export const SettingsView: React.FC = () => {
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           Currency &amp; Display
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+        <div className="space-y-4">
+          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
             Default Currency
             <select
               value={profile.currency}
@@ -69,43 +69,72 @@ export const SettingsView: React.FC = () => {
           </label>
 
           <div>
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-400">Appearance</p>
-            <div className="mt-1 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+            <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+              Appearance Theme
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <button
                 type="button"
+                data-theme-swatch="light"
                 onClick={() => updateProfile({ theme: 'light' })}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors ${
+                className={`flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-medium transition-all ${
                   profile.theme === 'light'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'border-emerald-600 bg-white text-slate-900 shadow-xs ring-2 ring-emerald-600/20'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                 }`}
               >
-                <Sun className="h-3.5 w-3.5 shrink-0" />
-                Light
+                <span className="flex h-6 w-10 items-center justify-center rounded-md border border-slate-200 bg-[#F6F7F9]">
+                  <Sun className="h-3.5 w-3.5 text-slate-700" />
+                </span>
+                <span className="whitespace-nowrap">Light</span>
               </button>
+
               <button
                 type="button"
+                data-theme-swatch="silver"
                 onClick={() => updateProfile({ theme: 'silver' })}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors ${
+                className={`flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-medium transition-all ${
                   profile.theme === 'silver'
-                    ? 'bg-gradient-to-b from-slate-50 to-slate-200 text-slate-900 shadow-sm ring-1 ring-white/80'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'border-emerald-600 bg-gradient-to-b from-[#a5a7a5] to-[#8d8f8d] text-[#0F1113] shadow-sm ring-2 ring-emerald-600/25'
+                    : 'border-slate-300 bg-gradient-to-b from-[#a5a7a5] to-[#8d8f8d] text-[#0F1113] hover:from-[#b0b2b0] hover:to-[#969896] dark:border-slate-600'
                 }`}
               >
-                <Laptop className="h-3.5 w-3.5 shrink-0" />
-                Silver
+                <span className="flex h-6 w-10 items-center justify-center rounded-md border border-white/60 bg-gradient-to-b from-[#ECEFF4] to-[#C8CFD9]">
+                  <Laptop className="h-3.5 w-3.5 text-[#0F1113]" />
+                </span>
+                <span className="whitespace-nowrap">Silver</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => updateProfile({ theme: 'dark' })}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors ${
-                  profile.theme === 'dark'
-                    ? 'bg-[#131926] text-slate-100 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                data-theme-swatch="blacked"
+                onClick={() => updateProfile({ theme: 'blacked' })}
+                className={`flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-medium transition-all ${
+                  profile.theme === 'blacked'
+                    ? 'border-emerald-500 bg-[#1c1b19] text-[#F4F5F7] shadow-sm ring-2 ring-emerald-500/30'
+                    : 'border-slate-400/50 bg-[#1c1b19] text-[#F4F5F7] hover:bg-[#2a2926]'
                 }`}
               >
-                <Moon className="h-3.5 w-3.5 shrink-0" />
-                Dark
+                <span className="flex h-6 w-10 items-center justify-center rounded-md border border-white/25 bg-[#8d8f8d]">
+                  <Contrast className="h-3.5 w-3.5 text-[#1c1b19]" />
+                </span>
+                <span className="whitespace-nowrap">Blacked</span>
+              </button>
+
+              <button
+                type="button"
+                data-theme-swatch="dark"
+                onClick={() => updateProfile({ theme: 'dark' })}
+                className={`flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-medium transition-all ${
+                  profile.theme === 'dark'
+                    ? 'border-emerald-500 bg-[#131926] text-slate-100 shadow-xs ring-2 ring-emerald-500/25'
+                    : 'border-slate-200 bg-slate-900 text-slate-200 hover:bg-slate-800 dark:border-slate-700'
+                }`}
+              >
+                <span className="flex h-6 w-10 items-center justify-center rounded-md border border-slate-700 bg-[#0B0F17]">
+                  <Moon className="h-3.5 w-3.5 text-slate-200" />
+                </span>
+                <span className="whitespace-nowrap">Dark</span>
               </button>
             </div>
           </div>

@@ -157,13 +157,13 @@ export const CalendarView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-semibold tracking-[0.01em] text-slate-600 dark:text-slate-300 silver:text-[#0F1113] blacked:text-[#0F1113]">
             Estimated monthly recurring load:{' '}
-            <span className="font-mono font-semibold text-slate-800 tabular-nums dark:text-slate-200">
+            <span className="font-mono font-bold text-slate-900 tabular-nums dark:text-slate-100 silver:text-[#0B0D0F] blacked:text-[#0B0D0F]">
               {formatMoney(monthlySubTotal, profile.currency, { hideDecimalsIfWhole: true })}
             </span>
           </p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 silver:text-[#0B0D0F] blacked:text-[#0B0D0F]">
             Subscriptions &amp; Calendar
           </h1>
         </div>
