@@ -6,12 +6,16 @@ import {
   Pause,
   Play,
   Plus,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
+import { inferScheduleMeta } from '../lib/autoCategorize';
 import { convertAmount, formatMoney } from '../lib/currency';
 import { formatShortDate, toDateStr } from '../lib/dates';
+import { useFormMode } from '../hooks/useFormMode';
+import { FormModeToggle } from '../components/FormModeToggle';
 import {
   CURRENCY_CODES,
   EXPENSE_CATEGORIES,
@@ -40,15 +44,31 @@ export const CalendarView: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
 
   // Add/Edit form state
+  const [formMode, setFormMode] = useFormMode();
   const [kind, setKind] = useState<SubscriptionKind>('subscription');
+  const [manualKind, setManualKind] = useState(false);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<CurrencyCode>(profile.currency);
   const [category, setCategory] = useState('Subscriptions');
+  const [manualCategory, setManualCategory] = useState(false);
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
+  const [manualCycle, setManualCycle] = useState(false);
   const [dueDate, setDueDate] = useState(selectedDate);
   const [notes, setNotes] = useState('');
   const [recordExpense, setRecordExpense] = useState(true);
+
+  const scheduleGuess = useMemo(() => inferScheduleMeta(`${title} ${notes}`), [title, notes]);
+  const effectiveKind: SubscriptionKind = manualKind ? kind : formMode === 'minimal' ? scheduleGuess.kind : kind;
+  const effectiveCategory = manualCategory ? category : formMode === 'minimal' ? scheduleGuess.category : category;
+  const effectiveCycle: BillingCycle =
+    effectiveKind === 'todo'
+      ? 'once'
+      : manualCycle
+        ? cycle
+        : formMode === 'minimal'
+          ? scheduleGuess.cycle
+          : cycle;
 
   const monthTitle = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', {
     month: 'long',
@@ -104,11 +124,14 @@ export const CalendarView: React.FC = () => {
 
   const openAdd = (dateStr?: string) => {
     setKind('subscription');
+    setManualKind(false);
     setTitle('');
     setAmount('');
     setCurrency(profile.currency);
     setCategory('Subscriptions');
+    setManualCategory(false);
     setCycle('monthly');
+    setManualCycle(false);
     setDueDate(dateStr || selectedDate);
     setNotes('');
     setShowForm(true);
@@ -118,12 +141,12 @@ export const CalendarView: React.FC = () => {
     e.preventDefault();
     if (!title.trim()) return;
     await addSubscription({
-      kind,
+      kind: effectiveKind,
       title: title.trim(),
-      amount: kind === 'todo' && !amount ? 0 : Math.max(0, Number(amount) || 0),
+      amount: effectiveKind === 'todo' && !amount ? 0 : Math.max(0, Number(amount) || 0),
       currency,
-      category,
-      cycle: kind === 'todo' ? 'once' : cycle,
+      category: effectiveCategory,
+      cycle: effectiveCycle,
       dueDay: Number(dueDate.slice(8, 10)) || 1,
       nextDueDate: dueDate,
       lastPaidMonth: '',
@@ -433,141 +456,203 @@ export const CalendarView: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
           <div className="animate-sheet-up max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200 bg-white sm:rounded-2xl dark:border-slate-800 dark:bg-[#131926]">
             <div className="mx-auto my-2.5 h-1.5 w-10 rounded-full bg-slate-300 sm:hidden dark:bg-slate-700" />
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Schedule Item
               </h2>
-              <button
-                type="button"
-                onClick={() => setShowForm(false)}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <FormModeToggle mode={formMode} onChange={setFormMode} compact />
+                <button
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  aria-label="Close modal"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4 p-5">
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-                {(
-                  [
-                    ['subscription', 'Subscription'],
-                    ['todo', 'Todo Reminder'],
-                  ] as const
-                ).map(([k, lbl]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => {
-                      setKind(k);
-                      if (k === 'todo') setCycle('once');
-                      else setCycle('monthly');
-                    }}
-                    className={`min-h-[40px] rounded-lg text-xs font-medium ${
-                      kind === k
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131926] dark:text-slate-100'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Title
-                <input
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={kind === 'subscription' ? 'e.g. Cloud Storage, Gym' : 'e.g. Pay property tax'}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </label>
-
-              <div className="grid grid-cols-3 gap-3">
-                <label className="col-span-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Amount {kind === 'todo' ? '(optional)' : ''}
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required={kind === 'subscription'}
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="0.00"
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Currency
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  >
-                    {CURRENCY_CODES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
+              {formMode === 'minimal' ? (
+                <>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Title / Reminder
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      maxLength={100}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="e.g. Netflix yearly, WiFi bill, Pay property tax"
+                      className="mt-1 min-h-[46px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Amount ({currency}, optional for reminders)
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder="0.00"
+                      className="mt-1 min-h-[46px] w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-base font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 dark:border-emerald-900/70 dark:bg-emerald-950/35">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 dark:text-emerald-200">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Sparkles className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                        Auto: <strong className="capitalize">{effectiveKind}</strong> ·{' '}
+                        <span className="capitalize">{effectiveCycle}</span> · {effectiveCategory}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFormMode('detailed')}
+                        className="text-[11px] font-medium text-emerald-800 underline underline-offset-2 dark:text-emerald-300"
+                      >
+                        Edit details
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+                      Scheduled for {formatShortDate(dueDate)}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                    {(
+                      [
+                        ['subscription', 'Subscription'],
+                        ['todo', 'Todo Reminder'],
+                      ] as const
+                    ).map(([k, lbl]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => {
+                          setKind(k);
+                          setManualKind(true);
+                          if (k === 'todo') setCycle('once');
+                          else setCycle('monthly');
+                        }}
+                        className={`min-h-[40px] rounded-lg text-xs font-medium ${
+                          effectiveKind === k
+                            ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131926] dark:text-slate-100'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
                     ))}
-                  </select>
-                </label>
-              </div>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Due Date
-                  <input
-                    type="date"
-                    required
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Repeat Cycle
-                  <select
-                    value={cycle}
-                    onChange={(e) => setCycle(e.target.value as BillingCycle)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm capitalize text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  >
-                    {(['once', 'weekly', 'monthly', 'quarterly', 'yearly'] as const).map((cy) => (
-                      <option key={cy} value={cy}>
-                        {cy}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Title
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder={effectiveKind === 'subscription' ? 'e.g. Cloud Storage, Gym' : 'e.g. Pay property tax'}
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
 
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Category
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                >
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <div className="grid grid-cols-3 gap-3">
+                    <label className="col-span-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Amount {effectiveKind === 'todo' ? '(optional)' : ''}
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required={effectiveKind === 'subscription'}
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Currency
+                      <select
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      >
+                        {CURRENCY_CODES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
 
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Notes
-                <input
-                  type="text"
-                  maxLength={300}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional reminder note"
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Due Date
+                      <input
+                        type="date"
+                        required
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Repeat Cycle
+                      <select
+                        value={effectiveCycle}
+                        onChange={(e) => {
+                          setCycle(e.target.value as BillingCycle);
+                          setManualCycle(true);
+                        }}
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm capitalize text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      >
+                        {(['once', 'weekly', 'monthly', 'quarterly', 'yearly'] as const).map((cy) => (
+                          <option key={cy} value={cy}>
+                            {cy}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Category
+                    <select
+                      value={effectiveCategory}
+                      onChange={(e) => {
+                        setCategory(e.target.value);
+                        setManualCategory(true);
+                      }}
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    >
+                      {EXPENSE_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Notes
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Optional reminder note"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
+                </>
+              )}
 
               <div className="flex gap-3 pt-1">
                 <button

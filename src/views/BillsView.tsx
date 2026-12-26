@@ -9,14 +9,18 @@ import {
   Plus,
   QrCode,
   ReceiptText,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
+import { inferBillMeta } from '../lib/autoCategorize';
 import { formatMoney } from '../lib/currency';
 import { addDays, formatShortDate, toDateStr } from '../lib/dates';
 import { exportBillInvoicePdf } from '../lib/pdfExport';
 import { buildUpiUri, parseUpiString, type ParsedUpiPayload } from '../lib/upi';
+import { useFormMode } from '../hooks/useFormMode';
+import { FormModeToggle } from '../components/FormModeToggle';
 import {
   CURRENCY_CODES,
   LIMITS,
@@ -32,6 +36,7 @@ interface Props {
 
 export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromUpi }) => {
   const { profile, bills, saveBill, markBillPaid, deleteBill, showToast } = useFinance();
+  const [formMode, setFormMode] = useFormMode();
   const [mode, setMode] = useState<'make' | 'scan'>(initialMode);
 
   useEffect(() => {
@@ -63,6 +68,7 @@ export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromU
     () => items.reduce((sum, it) => sum + Math.max(0, it.qty) * Math.max(0, it.unitPrice), 0),
     [items],
   );
+  const billHint = useMemo(() => inferBillMeta(items[0]?.description || ''), [items]);
   const taxAmt = (subtotal * Math.max(0, Number(taxRate) || 0)) / 100;
   const total = Math.max(0, subtotal + taxAmt - Math.max(0, Number(discount) || 0));
 
@@ -122,7 +128,7 @@ export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromU
     currency,
     upiId: upiId.trim(),
     status: 'unpaid' as const,
-    notes: notes.trim(),
+    notes: notes.trim() || (formMode === 'minimal' ? billHint.suggestedNotes : ''),
   });
 
   const handleSaveBill = async (e: React.FormEvent) => {
@@ -458,188 +464,284 @@ export const BillsView: React.FC<Props> = ({ initialMode = 'make', onRecordFromU
         <div className="space-y-6">
           <form onSubmit={handleSaveBill} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2 dark:border-slate-800 dark:bg-[#131926]">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Invoice #
-                  <input
-                    type="text"
-                    required
-                    maxLength={40}
-                    value={billNumber}
-                    onChange={(e) => setBillNumber(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Issue Date
-                  <input
-                    type="date"
-                    required
-                    value={issueDate}
-                    onChange={(e) => setIssueDate(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Due Date
-                  <input
-                    type="date"
-                    required
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {formMode === 'minimal' ? 'Quick Bill' : 'Invoice Details'}
+                </h2>
+                <FormModeToggle mode={formMode} onChange={setFormMode} compact />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Customer Name
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Client or customer name"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Contact (phone / email)
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={customerContact}
-                    onChange={(e) => setCustomerContact(e.target.value)}
-                    placeholder="Optional"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-              </div>
+              {formMode === 'minimal' ? (
+                <>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Customer Name
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Client or customer name"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
 
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Line Items
-                  </span>
-                  <button
-                    type="button"
-                    onClick={addItem}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Line
-                  </button>
-                </div>
-                <div className="space-y-2">
-                  {items.map((it) => (
-                    <div key={it.id} className="grid grid-cols-12 gap-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label className="text-xs font-medium text-slate-600 sm:col-span-2 dark:text-slate-400">
+                      Item / Service Description
                       <input
                         type="text"
                         required
                         maxLength={100}
-                        placeholder="Item description"
-                        value={it.description}
-                        onChange={(e) => updateItem(it.id, { description: e.target.value })}
-                        className="col-span-6 min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 sm:col-span-6 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        placeholder="e.g. Website design, Consultation (GST)"
+                        value={items[0]?.description || ''}
+                        onChange={(e) =>
+                          updateItem(items[0].id, { description: e.target.value, qty: items[0].qty || 1 })
+                        }
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Amount ({currency})
                       <input
                         type="number"
+                        inputMode="decimal"
                         step="0.01"
-                        min="0.01"
-                        placeholder="Qty"
-                        value={it.qty}
-                        onChange={(e) => updateItem(it.id, { qty: Number(e.target.value) })}
-                        className="col-span-2 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2 text-center font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        min="0"
+                        required
+                        placeholder="0.00"
+                        value={items[0]?.unitPrice || ''}
+                        onChange={(e) =>
+                          updateItem(items[0].id, {
+                            unitPrice: Number(e.target.value) || 0,
+                            qty: 1,
+                          })
+                        }
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm font-semibold text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />
+                    </label>
+                  </div>
+
+                  {/* Auto-Intelligence Invoice Summary */}
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 dark:border-emerald-900/70 dark:bg-emerald-950/35">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                        <span>
+                          Auto: <strong>{billNumber}</strong> · Due {formatShortDate(dueDate)} · {currency}
+                          {upiId.trim().includes('@') ? ' · UPI QR ready' : ''}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFormMode('detailed')}
+                        className="text-[11px] font-medium text-emerald-800 underline underline-offset-2 hover:text-emerald-950 dark:text-emerald-300"
+                      >
+                        Edit details
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+                      Detected terms: <strong>{billHint.label}</strong>
+                      {items.length > 1 ? ` · ${items.length} line items total` : ''}
+                    </p>
+                    {billHint.suggestedTaxRate > 0 && Number(taxRate) !== billHint.suggestedTaxRate && (
+                      <button
+                        type="button"
+                        onClick={() => setTaxRate(String(billHint.suggestedTaxRate))}
+                        className="mt-2 inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100/70 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Apply {billHint.label}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Invoice #
+                      <input
+                        type="text"
+                        required
+                        maxLength={40}
+                        value={billNumber}
+                        onChange={(e) => setBillNumber(e.target.value)}
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Issue Date
+                      <input
+                        type="date"
+                        required
+                        value={issueDate}
+                        onChange={(e) => setIssueDate(e.target.value)}
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Due Date
+                      <input
+                        type="date"
+                        required
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Customer Name
+                      <input
+                        type="text"
+                        required
+                        maxLength={100}
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Client or customer name"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Contact (phone / email)
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={customerContact}
+                        onChange={(e) => setCustomerContact(e.target.value)}
+                        placeholder="Optional"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Line Items
+                      </span>
+                      <button
+                        type="button"
+                        onClick={addItem}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Line
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {items.map((it) => (
+                        <div key={it.id} className="grid grid-cols-12 gap-2">
+                          <input
+                            type="text"
+                            required
+                            maxLength={100}
+                            placeholder="Item description"
+                            value={it.description}
+                            onChange={(e) => updateItem(it.id, { description: e.target.value })}
+                            className="col-span-6 min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 sm:col-span-6 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            placeholder="Qty"
+                            value={it.qty}
+                            onChange={(e) => updateItem(it.id, { qty: Number(e.target.value) })}
+                            className="col-span-2 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2 text-center font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="Rate"
+                            value={it.unitPrice}
+                            onChange={(e) => updateItem(it.id, { unitPrice: Number(e.target.value) })}
+                            className="col-span-3 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2 text-right font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeItem(it.id)}
+                            disabled={items.length <= 1}
+                            aria-label="Remove line"
+                            className="col-span-1 flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 disabled:opacity-30"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Currency
+                      <select
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      >
+                        {CURRENCY_CODES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Tax (%)
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="50"
+                        value={taxRate}
+                        onChange={(e) => setTaxRate(e.target.value)}
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Discount ({currency})
                       <input
                         type="number"
                         step="0.01"
                         min="0"
-                        placeholder="Rate"
-                        value={it.unitPrice}
-                        onChange={(e) => updateItem(it.id, { unitPrice: Number(e.target.value) })}
-                        className="col-span-3 min-h-[42px] rounded-xl border border-slate-200 bg-white px-2 text-right font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        value={discount}
+                        onChange={(e) => setDiscount(e.target.value)}
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       />
-                      <button
-                        type="button"
-                        onClick={() => removeItem(it.id)}
-                        disabled={items.length <= 1}
-                        aria-label="Remove line"
-                        className="col-span-1 flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 disabled:opacity-30"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                    </label>
+                  </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Currency
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  >
-                    {CURRENCY_CODES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Tax (%)
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="50"
-                    value={taxRate}
-                    onChange={(e) => setTaxRate(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Discount ({currency})
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={discount}
-                    onChange={(e) => setDiscount(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Your UPI ID (generates QR on bill)
-                  <input
-                    type="text"
-                    maxLength={120}
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="yourname@okhdfcbank"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Notes
-                  <input
-                    type="text"
-                    maxLength={300}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Payment terms or thank-you note"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                </label>
-              </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Your UPI ID (generates QR on bill)
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={upiId}
+                        onChange={(e) => setUpiId(e.target.value)}
+                        placeholder="yourname@okhdfcbank"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Notes
+                      <input
+                        type="text"
+                        maxLength={300}
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Payment terms or thank-you note"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Live Bill Summary & UPI QR Preview */}

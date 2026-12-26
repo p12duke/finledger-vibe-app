@@ -178,6 +178,18 @@ body {
   background-color: rgba(255, 255, 255, 0.24);
 }
 
+/* Keep emerald Auto-Intelligence chips legible on #8d8f8d silver cards & modals */
+.silver main :is(section.bg-white, div.bg-white.rounded-2xl, form.bg-white.rounded-2xl) :is(.bg-emerald-50\/70, .bg-emerald-50),
+.silver .fixed :is(.bg-white.rounded-2xl, .bg-white.rounded-t-3xl) :is(.bg-emerald-50\/70, .bg-emerald-50) {
+  background-color: rgba(236, 253, 245, 0.82);
+  border-color: rgba(5, 150, 105, 0.35);
+}
+
+.silver main :is(section.bg-white, div.bg-white.rounded-2xl, form.bg-white.rounded-2xl) :is(.text-emerald-900, .text-emerald-800\/80),
+.silver .fixed :is(.bg-white.rounded-2xl, .bg-white.rounded-t-3xl) :is(.text-emerald-900, .text-emerald-800\/80) {
+  color: #064e3b;
+}
+
 /* Keep SVG progress ring tracks crisp on #8d8f8d cards */
 .silver main :is(section.bg-white, div.bg-white.rounded-2xl) circle.text-slate-100 {
   color: rgba(17, 19, 21, 0.18);
@@ -454,6 +466,33 @@ body {
 .silver main :is(section.bg-white, form.bg-white.rounded-2xl, div.bg-white.rounded-2xl) button[data-action-btn="pdf"],
 .silver main :is(section.bg-white, form.bg-white.rounded-2xl, div.bg-white.rounded-2xl) button[data-action-btn="pdf"] svg {
   color: #9f1239;
+}
+
+/* Keep emerald Auto-Intelligence chips & highlights sleek and high-contrast inside #1c1b19 cards & modals */
+.blacked main :is(section.bg-white, div.bg-white.rounded-2xl, form.bg-white.rounded-2xl) :is(.bg-emerald-50\/70, .bg-emerald-50),
+.blacked .fixed :is(.bg-white.rounded-2xl, .bg-white.rounded-t-3xl) :is(.bg-emerald-50\/70, .bg-emerald-50) {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.blacked main :is(section.bg-white, div.bg-white.rounded-2xl, form.bg-white.rounded-2xl) :is(.border-emerald-200, .border-emerald-200\/80, .border-emerald-300),
+.blacked .fixed :is(.bg-white.rounded-2xl, .bg-white.rounded-t-3xl) :is(.border-emerald-200, .border-emerald-200\/80, .border-emerald-300) {
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.blacked main :is(section.bg-white, div.bg-white.rounded-2xl, form.bg-white.rounded-2xl) .text-emerald-900,
+.blacked .fixed :is(.bg-white.rounded-2xl, .bg-white.rounded-t-3xl) .text-emerald-900 {
+  color: #d1fae5;
+}
+
+.blacked main :is(section.bg-white, div.bg-white.rounded-2xl, form.bg-white.rounded-2xl) .text-emerald-800\/80,
+.blacked .fixed :is(.bg-white.rounded-2xl, .bg-white.rounded-t-3xl) .text-emerald-800\/80 {
+  color: #a7f3d0;
+}
+
+.blacked main :is(section.bg-white, div.bg-white.rounded-2xl, form.bg-white.rounded-2xl) .hover\:text-emerald-950:hover,
+.blacked .fixed :is(.bg-white.rounded-2xl, .bg-white.rounded-t-3xl) .hover\:text-emerald-950:hover {
+  color: #ecfdf5;
 }
 
 /* Keep SVG progress ring tracks crisp on #1c1b19 cards */

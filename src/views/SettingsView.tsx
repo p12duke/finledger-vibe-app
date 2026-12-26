@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Contrast, Laptop, LogOut, Moon, Sun } from 'lucide-react';
+import { Contrast, Laptop, LogOut, Moon, Sparkles, Sun } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { CURRENCIES } from '../lib/currency';
 import { CURRENCY_CODES, type CurrencyCode } from '../types';
+import { useFormMode } from '../hooks/useFormMode';
+import { FormModeToggle } from '../components/FormModeToggle';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
 export const SettingsView: React.FC = () => {
   const { profile, user, updateProfile, logout, showToast } = useFinance();
+  const [formMode, setFormMode] = useFormMode();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [monthlyBudget, setMonthlyBudget] = useState(String(profile.monthlyBudget));
   const [businessName, setBusinessName] = useState(profile.businessName);
@@ -138,6 +141,18 @@ export const SettingsView: React.FC = () => {
               </button>
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div>
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Default Form Style
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Applies across Transactions, Calendar, Electric, Bills, and Settings
+              </p>
+            </div>
+            <FormModeToggle mode={formMode} onChange={setFormMode} compact />
+          </div>
         </div>
 
         <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
@@ -158,54 +173,102 @@ export const SettingsView: React.FC = () => {
         onSubmit={handleSave}
         className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#131926]"
       >
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Budget &amp; Billing Defaults
-        </h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-            Display Name
-            <input
-              type="text"
-              maxLength={80}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-          </label>
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-            Monthly Budget ({profile.currency})
-            <input
-              type="number"
-              min="0"
-              step="100"
-              value={monthlyBudget}
-              onChange={(e) => setMonthlyBudget(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-          </label>
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-            Business / Sender Name (for Bills)
-            <input
-              type="text"
-              maxLength={100}
-              value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
-              placeholder="Optional"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-          </label>
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-            Default UPI ID (for Invoice QR)
-            <input
-              type="text"
-              maxLength={120}
-              value={businessUpiId}
-              onChange={(e) => setBusinessUpiId(e.target.value)}
-              placeholder="name@upi"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-          </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Budget &amp; Billing Defaults
+          </h2>
+          <FormModeToggle mode={formMode} onChange={setFormMode} compact />
         </div>
+        {formMode === 'minimal' ? (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Monthly Budget ({profile.currency})
+                <input
+                  type="number"
+                  min="0"
+                  step="100"
+                  value={monthlyBudget}
+                  onChange={(e) => setMonthlyBudget(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </label>
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Default UPI ID (for Invoice QR)
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={businessUpiId}
+                  onChange={(e) => setBusinessUpiId(e.target.value)}
+                  placeholder="name@upi"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 dark:border-emerald-900/70 dark:bg-emerald-950/35">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                <span>
+                  Auto: Keeping <strong>{displayName || 'User'}</strong>
+                  {businessName.trim() ? ` · ${businessName.trim()}` : ' · no business name'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormMode('detailed')}
+                className="text-[11px] font-medium text-emerald-800 underline underline-offset-2 hover:text-emerald-950 dark:text-emerald-300"
+              >
+                Edit details
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Display Name
+              <input
+                type="text"
+                maxLength={80}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </label>
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Monthly Budget ({profile.currency})
+              <input
+                type="number"
+                min="0"
+                step="100"
+                value={monthlyBudget}
+                onChange={(e) => setMonthlyBudget(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </label>
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Business / Sender Name (for Bills)
+              <input
+                type="text"
+                maxLength={100}
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="Optional"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </label>
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Default UPI ID (for Invoice QR)
+              <input
+                type="text"
+                maxLength={120}
+                value={businessUpiId}
+                onChange={(e) => setBusinessUpiId(e.target.value)}
+                placeholder="name@upi"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </label>
+          </div>
+        )}
         <button
           type="submit"
           disabled={saving}
@@ -223,7 +286,7 @@ export const SettingsView: React.FC = () => {
               {user?.email || 'Signed-in Account'}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Cloud-synced privately with Google Sign-In
+              Cloud-synced privately with Google Sign-In · <span className="font-mono">v0.0.1</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

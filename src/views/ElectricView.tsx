@@ -8,11 +8,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Pause, Play, Plus, RefreshCw, Trash2, Zap } from 'lucide-react';
+import { Pause, Play, Plus, RefreshCw, Sparkles, Trash2, Zap } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { formatMoney } from '../lib/currency';
 import { computeElectricBill } from '../lib/electric';
 import { formatShortDate, toDateStr } from '../lib/dates';
+import { useFormMode } from '../hooks/useFormMode';
+import { FormModeToggle } from '../components/FormModeToggle';
 import type { ElectricConfig } from '../types';
 import type { TransactionDraft } from '../components/TransactionModal';
 
@@ -22,6 +24,7 @@ export const ElectricView: React.FC<{
   const { profile, electricReadings, updateProfile, logElectricReading, deleteElectricReading, showToast } =
     useFinance();
 
+  const [formMode, setFormMode] = useFormMode();
   const [liveRunning, setLiveRunning] = useState(true);
   const [liveOffsetKwh, setLiveOffsetKwh] = useState(0);
   const [currentWatts, setCurrentWatts] = useState(profile.electricConfig.baseWatts || 485);
@@ -273,30 +276,37 @@ export const ElectricView: React.FC<{
           onSubmit={handleSaveConfig}
           className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#131926]"
         >
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Meter &amp; Tariff Configuration
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Meter &amp; Tariff Configuration
+            </h2>
+            <FormModeToggle mode={formMode} onChange={setFormMode} compact />
+          </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Provider Name
-              <input
-                type="text"
-                maxLength={80}
-                value={draftConfig.providerName}
-                onChange={(e) => setDraftConfig({ ...draftConfig, providerName: e.target.value })}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Consumer ID
-              <input
-                type="text"
-                maxLength={60}
-                value={draftConfig.consumerId}
-                onChange={(e) => setDraftConfig({ ...draftConfig, consumerId: e.target.value })}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
+            {formMode === 'detailed' && (
+              <>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Provider Name
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={draftConfig.providerName}
+                    onChange={(e) => setDraftConfig({ ...draftConfig, providerName: e.target.value })}
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Consumer ID
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={draftConfig.consumerId}
+                    onChange={(e) => setDraftConfig({ ...draftConfig, consumerId: e.target.value })}
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+              </>
+            )}
             <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
               Previous Reading (kWh)
               <input
@@ -317,64 +327,81 @@ export const ElectricView: React.FC<{
                 className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </label>
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Cycle Start Day (1–28)
-              <input
-                type="number"
-                min={1}
-                max={28}
-                value={draftConfig.billingStartDay}
-                onChange={(e) => setDraftConfig({ ...draftConfig, billingStartDay: Number(e.target.value) })}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Fixed Charge ({profile.currency})
-              <input
-                type="number"
-                step="0.01"
-                value={draftConfig.fixedCharge}
-                onChange={(e) => setDraftConfig({ ...draftConfig, fixedCharge: Number(e.target.value) })}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Tax / Duty (%)
-              <input
-                type="number"
-                step="0.1"
-                min={0}
-                max={50}
-                value={draftConfig.taxPercent}
-                onChange={(e) => setDraftConfig({ ...draftConfig, taxPercent: Number(e.target.value) })}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Baseline Load (Watts)
-              <input
-                type="number"
-                min={0}
-                value={draftConfig.baseWatts}
-                onChange={(e) => setDraftConfig({ ...draftConfig, baseWatts: Number(e.target.value) })}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
+            {formMode === 'detailed' ? (
+              <>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Cycle Start Day (1–28)
+                  <input
+                    type="number"
+                    min={1}
+                    max={28}
+                    value={draftConfig.billingStartDay}
+                    onChange={(e) => setDraftConfig({ ...draftConfig, billingStartDay: Number(e.target.value) })}
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Fixed Charge ({profile.currency})
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={draftConfig.fixedCharge}
+                    onChange={(e) => setDraftConfig({ ...draftConfig, fixedCharge: Number(e.target.value) })}
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Tax / Duty (%)
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    max={50}
+                    value={draftConfig.taxPercent}
+                    onChange={(e) => setDraftConfig({ ...draftConfig, taxPercent: Number(e.target.value) })}
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Baseline Load (Watts)
+                  <input
+                    type="number"
+                    min={0}
+                    value={draftConfig.baseWatts}
+                    onChange={(e) => setDraftConfig({ ...draftConfig, baseWatts: Number(e.target.value) })}
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+              </>
+            ) : (
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Fixed Charge ({profile.currency})
+                <input
+                  type="number"
+                  step="0.01"
+                  value={draftConfig.fixedCharge}
+                  onChange={(e) => setDraftConfig({ ...draftConfig, fixedCharge: Number(e.target.value) })}
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </label>
+            )}
           </div>
 
-          <div className="mt-3">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Optional Smart-Meter JSON Endpoint URL (returns <code>{`{ "kwh": 4290, "watts": 510 }`}</code>)
-              <input
-                type="url"
-                maxLength={300}
-                value={draftConfig.webhookUrl}
-                onChange={(e) => setDraftConfig({ ...draftConfig, webhookUrl: e.target.value })}
-                placeholder="https://your-meter-bridge.local/api/reading"
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-          </div>
+          {formMode === 'detailed' && (
+            <div className="mt-3">
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Optional Smart-Meter JSON Endpoint URL (returns <code>{`{ "kwh": 4290, "watts": 510 }`}</code>)
+                <input
+                  type="url"
+                  maxLength={300}
+                  value={draftConfig.webhookUrl}
+                  onChange={(e) => setDraftConfig({ ...draftConfig, webhookUrl: e.target.value })}
+                  placeholder="https://your-meter-bridge.local/api/reading"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </label>
+            </div>
+          )}
 
           <div className="mt-4 flex justify-end gap-2">
             <button
@@ -400,47 +427,79 @@ export const ElectricView: React.FC<{
           onSubmit={handleLogReading}
           className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#131926]"
         >
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Log Meter Reading
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Log Meter Reading
+            </h2>
+            <FormModeToggle mode={formMode} onChange={setFormMode} compact />
+          </div>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Enter a reading from your physical or smart meter to update your cloud bill calculation.
           </p>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Reading (kWh)
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                required
-                value={readingVal}
-                onChange={(e) => setReadingVal(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Date
-              <input
-                type="date"
-                required
-                value={readingDate}
-                onChange={(e) => setReadingDate(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-          </div>
-          <label className="mt-3 block text-xs font-medium text-slate-600 dark:text-slate-400">
-            Note (optional)
-            <input
-              type="text"
-              maxLength={200}
-              value={readingNote}
-              onChange={(e) => setReadingNote(e.target.value)}
-              placeholder="e.g. Evening check after AC ran"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-          </label>
+          {formMode === 'minimal' ? (
+            <div className="mt-4 space-y-3">
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                Reading (kWh)
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  value={readingVal}
+                  onChange={(e) => setReadingVal(e.target.value)}
+                  className="mt-1 min-h-[46px] w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-base font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </label>
+              <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-900/70 dark:bg-emerald-950/35 dark:text-emerald-200">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                <span>
+                  Auto: {formatShortDate(readingDate)} ·{' '}
+                  <strong>
+                    {Math.max(0, (Number(readingVal) || 0) - profile.electricConfig.previousReading).toFixed(1)} kWh
+                  </strong>{' '}
+                  used this cycle
+                </span>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Reading (kWh)
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    required
+                    value={readingVal}
+                    onChange={(e) => setReadingVal(e.target.value)}
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Date
+                  <input
+                    type="date"
+                    required
+                    value={readingDate}
+                    onChange={(e) => setReadingDate(e.target.value)}
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+              </div>
+              <label className="mt-3 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                Note (optional)
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={readingNote}
+                  onChange={(e) => setReadingNote(e.target.value)}
+                  placeholder="e.g. Evening check after AC ran"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </label>
+            </>
+          )}
           <button
             type="submit"
             disabled={savingReading}
